@@ -59,8 +59,8 @@ function multiplyMatrices(a: Matrix4, b: Matrix4): Matrix4 {
 figma.ui.onmessage = async (msg) => {
     if (msg.type === 'create-3d-projection') {
         const selection = figma.currentPage.selection;
-        if (selection.length !== 1 || selection[0].type !== 'VECTOR') {
-            figma.notify('Please select a single vector layer.');
+        if (selection.length !== 1) {
+            figma.notify('Please select a single layer or group.');
             return;
         }
 
@@ -68,8 +68,24 @@ figma.ui.onmessage = async (msg) => {
         const { width, height } = originalNode;
         const depth = msg.depth;
 
+        let sourceVector: VectorNode | null = null
+        let createdTempVector = null
+
+        if (originalNode.type === 'VECTOR') {
+            sourceVector = originalNode;
+        } else if ('fills' in originalNode) {
+            const tempClone = originalNode.clone();
+            sourceVector = figma.flatten([tempClone]);
+            createdTempVector = true;
+        }
+
+        if (!sourceVector) {
+            figma.notify('Selected layer cannot be converted to a shape.');
+            return;
+        }
+
         // Check for valid fills before proceeding
-        const fills = originalNode.fills;
+        const fills = sourceVector.fills;
         if (fills === figma.mixed || fills.length === 0) {
             figma.notify('Selected vector must have at least one solid fill.');
             return;
@@ -81,7 +97,7 @@ figma.ui.onmessage = async (msg) => {
         }
 
         // Clone the vector data to avoid modifying the original
-        const vectorPaths = JSON.parse(JSON.stringify(originalNode.vectorPaths));
+        const vectorPaths = JSON.parse(JSON.stringify(sourceVector.vectorPaths));
 
         // 1. Get 2D points from the vector path data
         // This is a simplified parser for straight-line paths (M, L, Z)

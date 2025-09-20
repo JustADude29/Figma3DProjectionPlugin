@@ -55,16 +55,37 @@
             border: 2px solid white;
             box-shadow: 0 0 0 1px rgba(0,0,0,0.1);
         }
+        /* Style for all number inputs */
         input[type="number"] {
             padding: 8px;
             border: 1px solid #ced4da;
             border-radius: 4px;
             font-size: 12px;
             background-color: white;
+            -moz-appearance: textfield; /* Firefox */
         }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        
+        .angle-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .angle-input-wrapper input[type="number"] {
+            width: 55px;
+            padding: 4px 6px;
+            text-align: right;
+        }
+
         button {
             width: 100%;
             padding: 10px;
+            margin-top: 16px;
             background-color: #0d99ff;
             color: white;
             border: none;
@@ -77,26 +98,41 @@
         button:hover {
             background-color: #007acc;
         }
-        .value-display {
-            font-weight: 500;
-        }
     </style>
 </head>
 <body>
     <h3>3D Controls</h3>
 
     <div class="control-group">
-        <label for="rotateX">X Rotation <span id="rotateXValue" class="value-display">0°</span></label>
+        <label for="rotateX">
+            <span>X Rotation</span>
+            <div class="angle-input-wrapper">
+                <input type="number" id="rotateXInput" min="0" max="360" value="0">
+                <span>°</span>
+            </div>
+        </label>
         <input type="range" id="rotateX" min="0" max="360" value="0">
     </div>
 
     <div class="control-group">
-        <label for="rotateY">Y Rotation <span id="rotateYValue" class="value-display">0°</span></label>
+        <label for="rotateY">
+            <span>Y Rotation</span>
+            <div class="angle-input-wrapper">
+                <input type="number" id="rotateYInput" min="0" max="360" value="0">
+                <span>°</span>
+            </div>
+        </label>
         <input type="range" id="rotateY" min="0" max="360" value="0">
     </div>
 
     <div class="control-group">
-        <label for="rotateZ">Z Rotation <span id="rotateZValue" class="value-display">0°</span></label>
+        <label for="rotateZ">
+            <span>Z Rotation</span>
+            <div class="angle-input-wrapper">
+                <input type="number" id="rotateZInput" min="0" max="360" value="0">
+                <span>°</span>
+            </div>
+        </label>
         <input type="range" id="rotateZ" min="0" max="360" value="0">
     </div>
 
@@ -108,25 +144,40 @@
     <button id="create">Create 3D Projection</button>
 
     <script>
+        // Sliders
         const rotateXSlider = document.getElementById('rotateX');
         const rotateYSlider = document.getElementById('rotateY');
         const rotateZSlider = document.getElementById('rotateZ');
+
+        // Number Inputs
+        const rotateXInput = document.getElementById('rotateXInput');
+        const rotateYInput = document.getElementById('rotateYInput');
+        const rotateZInput = document.getElementById('rotateZInput');
+
         const depthInput = document.getElementById('depth');
         const createButton = document.getElementById('create');
         
-        const rotateXValue = document.getElementById('rotateXValue');
-        const rotateYValue = document.getElementById('rotateYValue');
-        const rotateZValue = document.getElementById('rotateZValue');
+        // Function to sync slider and number input
+        function syncInputs(slider, input) {
+            slider.oninput = () => {
+                input.value = slider.value;
+            };
+            input.oninput = () => {
+                // Clamp value to min/max
+                if (parseInt(input.value) > 360) input.value = 360;
+                if (parseInt(input.value) < 0) input.value = 0;
+                slider.value = input.value;
+            };
+        }
 
-        // Update value displays on slider input
-        rotateXSlider.oninput = () => rotateXValue.textContent = `${rotateXSlider.value}°`;
-        rotateYSlider.oninput = () => rotateYValue.textContent = `${rotateYSlider.value}°`;
-        rotateZSlider.oninput = () => rotateZValue.textContent = `${rotateZSlider.value}°`;
+        syncInputs(rotateXSlider, rotateXInput);
+        syncInputs(rotateYSlider, rotateYInput);
+        syncInputs(rotateZSlider, rotateZInput);
 
         createButton.onclick = () => {
-            const rotateX = parseInt(rotateXSlider.value, 10);
-            const rotateY = parseInt(rotateYSlider.value, 10);
-            const rotateZ = parseInt(rotateZSlider.value, 10);
+            const rotateX = parseInt(rotateXInput.value, 10);
+            const rotateY = parseInt(rotateYInput.value, 10);
+            const rotateZ = parseInt(rotateZInput.value, 10);
             const depth = parseInt(depthInput.value, 10);
 
             parent.postMessage({
