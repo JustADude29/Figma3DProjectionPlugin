@@ -95,10 +95,14 @@ figma.ui.onmessage = async (msg) => {
             const args = (commandStr.substring(1).trim().split(/[\s,]+/)).map(parseFloat);
             
             if (command === 'M' || command === 'L') {
+                if (isNaN(args[0]) || isNaN(args[1])) return;
+
                 const point = { x: args[0] - width / 2, y: args[1] - height / 2 };
                 points2D.push(point);
                 currentPos = {x: args[0], y: args[1]};
             } else if (command === 'm' || command === 'l') {
+                if (isNaN(args[0]) || isNaN(args[1])) return;
+                
                 const point = { x: (currentPos.x + args[0]) - width / 2, y: (currentPos.y + args[1]) - height / 2};
                 points2D.push(point);
                 currentPos = {x: currentPos.x + args[0], y: currentPos.y + args[1]};
@@ -207,51 +211,57 @@ figma.ui.onmessage = async (msg) => {
         // 7. Create new vector nodes for each visible face
         const newLayers: VectorNode[] = [];
         for (const face of visibleFaces) {
-            // Round projected points to prevent gaps from floating point inaccuracies
-            const projectedPoints = face.points.map(p => ({
-                x: parseFloat(p.x.toFixed(3)),
-                y: parseFloat(p.y.toFixed(3))
-            }));
-            
-            // Build SVG path data from projected points
-            const pathData = 'M ' + projectedPoints.map(p => `${p.x} ${p.y}`).join(' L ') + ' Z';
-            
-            const vector = figma.createVector();
-            vector.vectorPaths = [{ windingRule: 'EVENODD', data: pathData }];
-            
-            // Default light source
-            const lightSource = { x: 0.5, y: -0.5, z: -1 };
+            try {
+                const normalMag = Math.sqrt(face.normal.x**2 + face.normal.y**2 + face.normal.z**2);
+                if (normalMag < 1e-6) 
+                    continue;
 
-            // Normalize the light source vector
-            const lightMag = Math.sqrt(lightSource.x**2 + lightSource.y**2 + lightSource.z**2);
-            const normalizedLight = { x: lightSource.x / lightMag, y: lightSource.y / lightMag, z: lightSource.z / lightMag };
-            
-            // Normalize the face normal vector
-            const normalMag = Math.sqrt(face.normal.x**2 + face.normal.y**2 + face.normal.z**2);
-            if (normalMag === 0) 
-                continue;
-            const normalizedNormal = { x: face.normal.x / normalMag, y: face.normal.y / normalMag, z: face.normal.z / normalMag };
+                // Round projected points to prevent gaps from floating point inaccuracies
+                const projectedPoints = face.points.map(p => ({
+                    x: parseFloat(p.x.toFixed(3)),
+                    y: parseFloat(p.y.toFixed(3))
+                }));
+                
+                // Build SVG path data from projected points
+                const pathData = 'M ' + projectedPoints.map(p => `${p.x} ${p.y}`).join(' L ') + ' Z';
+                
+                const vector = figma.createVector();
+                vector.vectorPaths = [{ windingRule: 'EVENODD', data: pathData }];
+                
+                // Default light source
+                const lightSource = { x: 0.5, y: -0.5, z: -1 };
 
-            // Calculate dot product for lighting
-            const dotProduct = (normalizedNormal.x * normalizedLight.x) + 
-                               (normalizedNormal.y * normalizedLight.y) + 
-                               (normalizedNormal.z * normalizedLight.z);
+                // Normalize the light source vector
+                const lightMag = Math.sqrt(lightSource.x**2 + lightSource.y**2 + lightSource.z**2);
+                const normalizedLight = { x: lightSource.x / lightMag, y: lightSource.y / lightMag, z: lightSource.z / lightMag };
+                
+                // Normalize the face normal vector
+                
+                const normalizedNormal = { x: face.normal.x / normalMag, y: face.normal.y / normalMag, z: face.normal.z / normalMag };
 
-            const shading = 0.6 + Math.max(0, -dotProduct) * 0.4;
-            
-            const fill = JSON.parse(JSON.stringify(face.originalFill));
-            if (fill.type === 'SOLID') {
-                const originalColor = fill.color;
-                fill.color = {
-                    r: originalColor.r * shading,
-                    g: originalColor.g * shading,
-                    b: originalColor.b * shading,
-                };
+                // Calculate dot product for lighting
+                const dotProduct = (normalizedNormal.x * normalizedLight.x) + 
+                                (normalizedNormal.y * normalizedLight.y) + 
+                                (normalizedNormal.z * normalizedLight.z);
+
+                const shading = 0.6 + Math.max(0, -dotProduct) * 0.4;
+                
+                const fill = JSON.parse(JSON.stringify(face.originalFill));
+                if (fill.type === 'SOLID') {
+                    const originalColor = fill.color;
+                    fill.color = {
+                        r: originalColor.r * shading,
+                        g: originalColor.g * shading,
+                        b: originalColor.b * shading,
+                    };
+                }
+                vector.fills = [fill];
+                vector.strokes = [];
+                
+                newLayers.push(vector);
+            } catch (e) {
+                console.error("Could not process a face, skipping.", e);
             }
-            vector.fills = [fill];
-            vector.strokes = [];
-            
-            newLayers.push(vector);
         }
         
         if (newLayers.length > 0) {
